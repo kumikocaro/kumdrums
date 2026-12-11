@@ -5,6 +5,7 @@
 
 int main()
 {
+    std::setvbuf (stdout, nullptr, _IONBF, 0);   // see every line even if the process dies
     juce::ScopedJuceInitialiser_GUI juceInit;   // message manager for APVTS timers and the editor
     kumdrums::KumDrumsAudioProcessor::autoLoadDefaultKit = false;
 

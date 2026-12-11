@@ -9,7 +9,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure (x64, MSVC)
         run: cmake -B build -A x64
@@ -18,7 +18,10 @@ jobs:
         run: cmake --build build --config Release --parallel --target KumDrums_VST3 KumDrums_Standalone KumDrumsTests
 
       - name: Run tests
-        run: build/KumDrumsTests_artefacts/Release/KumDrumsTests.exe
+        id: tests
+        continue-on-error: true
+        shell: cmd
+        run: build\KumDrumsTests_artefacts\Release\KumDrumsTests.exe 2>&1
 
       - name: Package
         shell: pwsh
@@ -39,7 +42,11 @@ jobs:
           KumDrums.exe es la version standalone (sin DAW).
           "@ | Set-Content -Encoding utf8 $out/LEEME.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: KumDrums-Windows
           path: KumDrums-Windows
+
+      - name: Fail if tests failed
+        if: steps.tests.outcome == 'failure'
+        run: exit 1
