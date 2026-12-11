@@ -1,0 +1,45 @@
+name: Windows build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (x64, MSVC)
+        run: cmake -B build -A x64
+
+      - name: Build plugin, standalone and tests
+        run: cmake --build build --config Release --parallel --target KumDrums_VST3 KumDrums_Standalone KumDrumsTests
+
+      - name: Run tests
+        run: build/KumDrumsTests_artefacts/Release/KumDrumsTests.exe
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "KumDrums-Windows"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item -Recurse build/KumDrums_artefacts/Release/VST3/KumDrums.vst3 $out/
+          Copy-Item build/KumDrums_artefacts/Release/Standalone/KumDrums.exe $out/
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md $out/
+          @"
+          KumDrums para Windows (x64)
+
+          1. Copia la carpeta KumDrums.vst3 a C:\Program Files\Common Files\VST3\
+          2. En Reaper: Options > Preferences > Plug-ins > VST > Re-scan.
+          3. Los kits van en Documentos\..\Musica\KumDrums\Kits (el boton KITS del plugin abre la carpeta
+             y descarga los kits gratis).
+
+          KumDrums.exe es la version standalone (sin DAW).
+          "@ | Set-Content -Encoding utf8 $out/LEEME.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KumDrums-Windows
+          path: KumDrums-Windows
