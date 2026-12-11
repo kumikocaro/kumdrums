@@ -1,8 +1,13 @@
 # KumDrums
 
-Batería virtual VST3 / AU / Standalone para macOS (Apple Silicon nativo), construida con JUCE 8.
+Batería virtual VST3 / AU / Standalone para Windows y macOS, construida con JUCE 8.
 Lee los kits del disco en tiempo real, abre SFZ y DrumGizmo, y tiene salidas separadas para
 Directos, Overheads y Room.
+
+## Descargar
+
+Bajá la última versión desde [Releases](../../releases/latest): `KumDrums-Windows.zip` (Windows 10/11, 64 bits)
+o `KumDrums-Mac.zip` (macOS 12+, Apple Silicon e Intel). Cada zip trae un `LEEME.txt` con los pasos para instalar.
 
 ## Compilar
 

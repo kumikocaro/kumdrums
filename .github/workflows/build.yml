@@ -1,0 +1,114 @@
+name: Build
+
+# Every push builds Windows and macOS and runs the tests.
+# Pushing a tag like v0.1.0 also publishes a GitHub Release with both zips.
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure (x64, MSVC)
+        run: cmake -B build -A x64
+
+      - name: Build plugin, standalone and tests
+        run: cmake --build build --config Release --parallel --target KumDrums_VST3 KumDrums_Standalone KumDrumsTests
+
+      - name: Run tests
+        shell: cmd
+        run: build\KumDrumsTests_artefacts\Release\KumDrumsTests.exe 2>&1
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "KumDrums-Windows"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item -Recurse build/KumDrums_artefacts/Release/VST3/KumDrums.vst3 $out/
+          Copy-Item build/KumDrums_artefacts/Release/Standalone/KumDrums.exe $out/
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md $out/
+          @"
+          KumDrums para Windows (x64)
+
+          1. Copia la carpeta KumDrums.vst3 a C:\Program Files\Common Files\VST3\
+          2. En Reaper: Options > Preferences > Plug-ins > VST > Re-scan.
+          3. Los kits van en la carpeta Musica\KumDrums\Kits de tu usuario. El boton KITS del plugin
+             abre esa carpeta y descarga los kits gratis.
+
+          KumDrums.exe es la version standalone (sin DAW).
+          Windows puede avisar "editor desconocido": Mas informacion > Ejecutar de todos modos.
+          "@ | Set-Content -Encoding utf8 $out/LEEME.txt
+          Compress-Archive -Path $out -DestinationPath KumDrums-Windows.zip
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: KumDrums-Windows
+          path: KumDrums-Windows.zip
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure (universal: Apple Silicon + Intel)
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DKUMDRUMS_UNIVERSAL=ON
+
+      - name: Build plugin, standalone and tests
+        run: cmake --build build --parallel --target KumDrums_VST3 KumDrums_AU KumDrums_Standalone KumDrumsTests
+
+      - name: Run tests
+        run: build/KumDrumsTests_artefacts/Release/KumDrumsTests
+
+      - name: Package
+        run: |
+          out=KumDrums-Mac
+          mkdir -p "$out"
+          cp -R build/KumDrums_artefacts/Release/VST3/KumDrums.vst3 "$out/"
+          cp -R build/KumDrums_artefacts/Release/AU/KumDrums.component "$out/"
+          cp -R build/KumDrums_artefacts/Release/Standalone/KumDrums.app "$out/"
+          for b in "$out"/*.vst3 "$out"/*.component "$out"/*.app; do codesign --force --deep -s - "$b"; done
+          cp LICENSE THIRD_PARTY_NOTICES.md "$out/"
+          cat > "$out/LEEME.txt" <<'EOF'
+          KumDrums para macOS 12 o mas nuevo (Apple Silicon e Intel)
+
+          1. Copia KumDrums.vst3 a ~/Library/Audio/Plug-Ins/VST3/
+             y KumDrums.component a ~/Library/Audio/Plug-Ins/Components/
+          2. El plugin no esta firmado por Apple: macOS lo bloquea. Para habilitarlo, en la Terminal:
+               xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/KumDrums.vst3
+               xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/KumDrums.component
+          3. Reinicia el DAW (en Reaper: Preferences > Plug-ins > VST > Re-scan).
+          4. Los kits van en ~/Music/KumDrums/Kits. El boton KITS abre la carpeta y descarga los kits gratis.
+
+          KumDrums.app es la version standalone (sin DAW): click derecho > Abrir la primera vez.
+          EOF
+          ditto -c -k --keepParent "$out" KumDrums-Mac.zip
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: KumDrums-Mac
+          path: KumDrums-Mac.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" KumDrums-Windows.zip KumDrums-Mac.zip \
+            --title "KumDrums $GITHUB_REF_NAME" --notes-file .github/release-notes.md

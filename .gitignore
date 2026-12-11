@@ -5,3 +5,4 @@ build*/
 kits/
 render_*/
 demos/
+dist/
