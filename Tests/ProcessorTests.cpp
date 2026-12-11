@@ -236,7 +236,8 @@ void runProcessorTests (const juce::File& dir)
                              "<region> sample=samples/oh.wav key=38 output=1\n"
                              "<region> sample=samples/room.wav key=40 output=2\n");
 
-    KumDrumsAudioProcessor p;
+    auto pHeap = std::make_unique<KumDrumsAudioProcessor>();   // ~840 KB: too big for a 1 MB Windows stack
+    auto& p = *pHeap;
 
     // Defaults for a real session: Superior Drummer 3 map, master -6 dB
     CHECK (p.getMidiMapPreset() == (int) MidiMapPreset::SuperiorDrummer3, "default MIDI map");
@@ -317,7 +318,8 @@ void runProcessorTests (const juce::File& dir)
     juce::MemoryBlock state;
     p.getStateInformation (state);
 
-    KumDrumsAudioProcessor restored;
+    auto restoredHeap = std::make_unique<KumDrumsAudioProcessor>();   // ~840 KB: too big for a 1 MB Windows stack
+    auto& restored = *restoredHeap;
     restored.setStateInformation (state.getData(), (int) state.getSize());
     CHECK (restored.getKitFile() == kitFile, "kit path restored");
     CHECK (restored.getKitLoader().waitUntilFinished (5000)
@@ -341,7 +343,8 @@ void runProcessorTests (const juce::File& dir)
 
         juce::MemoryBlock withPieces;
         p.getStateInformation (withPieces);
-        KumDrumsAudioProcessor again;
+        auto againHeap = std::make_unique<KumDrumsAudioProcessor>();   // ~840 KB: too big for a 1 MB Windows stack
+        auto& again = *againHeap;
         again.setStateInformation (withPieces.getData(), (int) withPieces.getSize());
         CHECK (again.getKitRecipe() == p.getKitRecipe(), "pieces restored");
         CHECK (again.getKitLoader().waitUntilFinished (5000) && again.getKitInfo().name.contains ("kick other"), "restored merged kit loads");
@@ -690,12 +693,14 @@ void runProcessorTests (const juce::File& dir)
         juce::MemoryBlock legacy;
         juce::AudioProcessor::copyXmlToBinary (*xml, legacy);
 
-        KumDrumsAudioProcessor migrated;
+        auto migratedHeap = std::make_unique<KumDrumsAudioProcessor>();   // ~840 KB: too big for a 1 MB Windows stack
+        auto& migrated = *migratedHeap;
         migrated.setStateInformation (legacy.getData(), (int) legacy.getSize());
         CHECK (migrated.getMidiMapPreset() == (int) MidiMapPreset::SuperiorDrummer3, "legacy state -> SD3 map");
         migrated.getKitLoader().waitUntilFinished (5000);
 
-        KumDrumsAudioProcessor current;
+        auto currentHeap = std::make_unique<KumDrumsAudioProcessor>();   // ~840 KB: too big for a 1 MB Windows stack
+        auto& current = *currentHeap;
         current.setStateInformation (oldState.getData(), (int) oldState.getSize());
         CHECK (current.getMidiMapPreset() == (int) MidiMapPreset::Kit, "current state keeps the chosen map");
         current.getKitLoader().waitUntilFinished (5000);
